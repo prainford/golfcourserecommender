@@ -1,0 +1,42 @@
+name: iOS
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test ranking code
+        run: swift test --package-path CourseCore
+
+      - name: Build app
+        run: |
+          xcodebuild build \
+            -project GolfCourseRecommender.xcodeproj \
+            -scheme GolfCourseRecommender \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Launch in a simulator
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device"
+          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/GolfCourseRecommender.app
+          xcrun simctl launch "$device" com.example.GolfCourseRecommender
+          sleep 20
+          xcrun simctl spawn "$device" launchctl list | grep com.example.GolfCourseRecommender
+          xcrun simctl io "$device" screenshot launch.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launch-screenshot
+          path: launch.png
